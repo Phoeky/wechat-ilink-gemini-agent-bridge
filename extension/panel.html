@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>ClawBot · Gemini Agent</title>
+<style>
+body{background:#f3f7fa;color:#163344;font:16px/1.7 system-ui;margin:8vh auto;max-width:620px;padding:20px}
+main{background:white;padding:36px;border-radius:24px;box-shadow:0 6px 36px #1231}h1{font-size:25px;margin:0}p{color:#536877}button{background:#126b60;color:white;border:none;border-radius:10px;padding:12px 20px;font:inherit;cursor:pointer}button+button{background:#eff4f6;color:#344650}button:disabled{opacity:.5}#state{background:#edf8f5;border-radius:10px;padding:14px;margin:20px 0;white-space:pre-line}img{display:block;margin:auto;max-width:100%}strong{font-size:22px;color:#126b60;user-select:all}footer{margin-top:20px;font-size:14px;color:#516675}
+</style><main><h1>微信 ClawBot ↔ Gemini Agent</h1>
+<p>请保留此页和选中的 Agent 页。连接后，配对微信的文字会发到当前 Google 对话，可能触发 Agent 的工具操作。不要同时手动输入。</p>
+<div id="state" role="status">正在检查标签页…</div><img id="qr" alt=""><strong id="pair"></strong>
+<p><button id="start" disabled>开始连接</button> <button id="stop">停止</button> <button id="reset">解除本地绑定</button></p>
+<footer>仅支持文字 · /ping 检查连接 · /pause 暂停转发 · /resume 恢复<br>停止不会撤回已发送的任务。登录信息保存在当前 Edge 扩展本地。</footer></main>
+<script src="qrcode.js"></script><script type="module" src="panel.mjs"></script></html>

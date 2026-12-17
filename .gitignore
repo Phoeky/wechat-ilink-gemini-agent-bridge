@@ -1,0 +1,16 @@
+.reference/
+ref.zip
+.npm-cache/
+node_modules/
+.deps/
+__pycache__/
+*.zip
+.state/
+.gemini-wechat/
+.env
+.env.*
+*.db
+*.db-*
+login.png
+session.json
+data/
