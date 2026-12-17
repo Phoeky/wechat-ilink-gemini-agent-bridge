@@ -44,11 +44,11 @@ Stopping does not cancel work already in progress or remove scheduled checks. Me
 
 ### How it works
 
-- **Polling:** Gemini runs `wait` in the foreground. If the poll times out, Gemini calls it again. When a message arrives, Gemini writes a response and sends it through `reply`.
+- **Polling:** Gemini runs the no-argument `bridge_runner.py` entry point in the foreground. If the poll times out, Gemini calls the same fixed command again. When a message arrives, Gemini writes a response and sends it through `reply`.
 - **Delivery:** SQLite saves incoming messages and the polling cursor together. The bridge splits long replies into chunks of up to 900 characters. If delivery is uncertain, it flags the message for review instead of risking a duplicate.
 - **Recovery:** The bridge cannot wake Gemini on its own. An optional hourly Gemini task can take over if the heartbeat is at least three minutes old. It needs the same files, database, and tools. Recovery can take about an hour. Without a scheduled check, resume manually.
 
-At 35 seconds per idle poll, continuous monitoring takes about 2,470 tool calls a day. Gemini’s task and tool limits still apply. See [AGENTS.md](AGENTS.md) for the recovery procedure or [EDGE.md](EDGE.md) for the separate Edge extension. Both guides are in Chinese.
+At 35 seconds per idle poll, continuous monitoring takes about 2,470 tool calls a day. Gemini’s task and tool limits still apply. See [AGENTS.md](AGENTS.md) for the recovery procedure.
 
 ### Privacy
 
@@ -101,11 +101,11 @@ Tests simulate network traffic and time without signing in to WeChat. `status` s
 
 ### 工作原理
 
-- **接收消息**：Gemini 在前台调用 `wait` 等待微信消息。超时后继续等待；收到消息后，Gemini 生成答案并通过 `reply` 发回微信。
+- **接收消息**：Gemini 在前台重复调用无参数的 `bridge_runner.py` 等待微信消息。超时后继续调用同一固定入口；收到消息后，Gemini 生成答案并通过 `reply` 发回微信。
 - **消息投递**：程序将收到的消息和轮询进度一起保存到 SQLite，重启后可接着处理。长回复按每段最多 900 个字符拆分。若无法确认是否送达，程序会标记为待核对，避免重复发送。
 - **中断恢复**：桥接程序无法自行唤醒 Gemini。可另设每小时运行一次的 Gemini 巡检任务。如果上次心跳距今已满 3 分钟，巡检任务会尝试接管。两个任务必须能访问同一套文件、数据库和工具。自动恢复可能需要约一小时；未设置巡检时，需手动恢复。
 
-按每轮空闲等待 35 秒估算，全天值守约需调用工具 2,470 次，实际运行仍受 Gemini 的任务时长和工具调用限制。巡检配置见 [部署指南](AGENTS.md)。如果希望使用本地浏览器，也可以选择独立的 [Edge 扩展方案](EDGE.md)。
+按每轮空闲等待 35 秒估算，全天值守约需调用工具 2,470 次，实际运行仍受 Gemini 的任务时长和工具调用限制。巡检配置见 [部署指南](AGENTS.md)。
 
 ### 隐私与安全
 

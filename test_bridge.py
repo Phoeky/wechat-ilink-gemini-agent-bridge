@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import bridge
+import bridge_runner
 
 
 def event(mid, text='你好', who='owner'):
@@ -80,6 +81,20 @@ class DriverTests(unittest.TestCase):
             for _ in range(2469):
                 self.assertEqual(self.b.wait()['status'],'WAIT_TIMEOUT')
         self.assertEqual(self.api.call_count,2469)
+
+    def test_fixed_runner_invokes_only_one_wait_and_rejects_arguments(self):
+        with patch('bridge_runner.sys.argv', ['bridge_runner.py']), \
+             patch('bridge_runner.subprocess.run') as run:
+            run.return_value.returncode = 0
+            self.assertEqual(bridge_runner.main(), 0)
+            args, kwargs = run.call_args
+            self.assertEqual(args[0][-2:], [str(Path(bridge_runner.__file__).resolve().parent / 'bridge.py'), 'wait'])
+            self.assertEqual(kwargs['cwd'], Path(bridge_runner.__file__).resolve().parent)
+
+        with patch('bridge_runner.sys.argv', ['bridge_runner.py', 'arbitrary']), \
+             patch('bridge_runner.subprocess.run') as run:
+            self.assertEqual(bridge_runner.main(), 2)
+            run.assert_not_called()
 
 
 if __name__=='__main__':
