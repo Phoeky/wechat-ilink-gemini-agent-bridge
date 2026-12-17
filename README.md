@@ -1,41 +1,64 @@
+<div align="center">
+
 # WeChat ClawBot ↔ Gemini Agent
 
-[English](#english) · [简体中文](#简体中文) · [Agent instructions / 部署指令](AGENTS.md) · [MIT](LICENSE)
+**Chat with Gemini Agent from WeChat.**<br>
+**在微信里直接和 Gemini Agent 对话。**
+
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](#development)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![Status: Experimental](https://img.shields.io/badge/Status-Experimental-orange)
+
+[English](#english) · [简体中文](#简体中文) · [Agent setup / 部署指南](AGENTS.md)
+
+</div>
 
 ## English
 
-Send a message to WeChat ClawBot and let **Gemini Agent itself** answer. The Python bridge runs on the Agent’s remote computer and handles WeChat iLink login, polling and delivery. It does not call a separate LLM, require another API key, or depend on a local browser extension.
+This bridge connects WeChat ClawBot to Gemini Agent through iLink. A Python script on Gemini’s remote computer handles sign-in and message delivery. **Gemini Agent writes the replies.** You don’t need a separate model API key, a local browser extension, or a server of your own.
 
-**Status: experimental, text only.** The driver has no built-in limit on polling rounds. It cannot wake Gemini on its own. Real end-to-end delivery, cross-task recovery and uninterrupted 24/7 operation still need validation on Gemini.
+### Quick start
 
-### Get started
-
-Paste this into a private **Gemini Agent** conversation with access to a remote computer and the internet:
-
-> Connect yourself to WeChat ClawBot using https://github.com/Phoeky/wechat-ilink-gemini-agent-bridge. Review AGENTS.md, bridge.py and requirements.txt, then deploy the Python bridge on your remote computer. Show me the QR code, wait for me to scan it and give me the pairing message. Once paired, keep processing text messages in the foreground. Ask before enabling hourly recovery checks.
-
-1. Scan the QR code in WeChat and confirm on your phone. The Agent receives a bot login credential. Only use a trusted remote environment.
-2. Within five minutes, send the **exact pairing message** to ClawBot. Keep both the QR code and pairing message private. Stop other clients polling the same bot first.
-3. Send `/ping` to test the bridge, then ask `What is 2 + 3?` to test Gemini’s response. The built-in `/ping` reply alone does not verify model inference.
-
-### How it stays online
+Open a private Gemini Agent conversation with access to an internet-connected remote computer. If another client is polling the same bot, stop it first. Then paste this message:
 
 ```text
-WeChat ClawBot ⇄ iLink ⇄ bridge.py ⇄ Gemini Agent
-                            ↕
-                       SQLite queue
+Connect yourself to WeChat ClawBot by following AGENTS.md in https://github.com/Phoeky/wechat-ilink-gemini-agent-bridge
 ```
 
-Each `wait` command performs at most one long poll. Gemini calls it again after an idle timeout. When a message arrives, Gemini generates the answer and passes it to `reply`. The queue saves messages and the polling cursor together. Long replies are split into 900-character chunks. An ambiguous send is flagged for manual review rather than retried automatically.
+1. **Sign in.** Scan the QR code Gemini shows you and confirm in WeChat.
+2. **Pair your account.** Within five minutes, send the exact pairing message Gemini provides to ClawBot.
+3. **Test the connection.** Send `/ping`, then ask a question. The bridge answers `/ping` itself; a regular question tests the full path to Gemini.
 
-- **Stop:** send `/stop` in WeChat. This does not cancel an action already underway or remove a schedule. To resume, tell Gemini in the original conversation: “Resume WeChat monitoring.” Pending messages may be processed on restart.
-- **Recovery:** an optional hourly Gemini task can check for a stale heartbeat after 180 seconds. It must have access to the same files, database and tools. A missed check can mean about an hour offline. No schedule is installed by this repository. Without a running Agent or scheduler, recovery is manual.
-- **Limits:** at 35 seconds per idle poll, expect roughly 2,469 tool calls per day. Platform task and tool limits still apply. No groups, attachments or unsolicited notifications. For the independent browser alternative, see [Edge instructions (Chinese)](EDGE.md).
-- **Privacy:** paired messages are processed by Gemini. `~/.gemini-wechat/` contains plaintext credentials, the cursor and pending messages. Keep it private and outside the checkout. Set `GEMINI_WECHAT_HOME` to use a different private directory consistently. Reauthorizing clears the queue. Revoke access in WeChat when retiring the bridge.
+> [!NOTE]
+> This experimental bridge supports one-to-one text chats only. Group chats, attachments, and proactive notifications are not supported. End-to-end delivery and uninterrupted 24/7 operation still need verification on Gemini.
 
-### Local checks
+### Controls
 
-Use Python 3.11+ in the project directory. Tests simulate the network and clock; they do not sign you in. `status` reports the most recent wait time and queue counts, not proof of availability. Check `uncertain` deliveries manually.
+| Action | Where | What to send |
+| --- | --- | --- |
+| Check the bridge | WeChat | `/ping` |
+| Stop monitoring | WeChat | `/stop` |
+| Resume monitoring | Original Gemini conversation | `Resume WeChat monitoring.` |
+
+Stopping does not cancel work already in progress or remove scheduled checks. Messages received while stopped may be processed when monitoring resumes.
+
+### How it works
+
+- **Polling:** Gemini runs `wait` in the foreground. If the poll times out, Gemini calls it again. When a message arrives, Gemini writes a response and sends it through `reply`.
+- **Delivery:** SQLite saves incoming messages and the polling cursor together. The bridge splits long replies into chunks of up to 900 characters. If delivery is uncertain, it flags the message for review instead of risking a duplicate.
+- **Recovery:** The bridge cannot wake Gemini on its own. An optional hourly Gemini task can take over if the heartbeat is at least three minutes old. It needs the same files, database, and tools. Recovery can take about an hour. Without a scheduled check, resume manually.
+
+At 35 seconds per idle poll, continuous monitoring takes about 2,470 tool calls a day. Gemini’s task and tool limits still apply. See [AGENTS.md](AGENTS.md) for the recovery procedure or [EDGE.md](EDGE.md) for the separate Edge extension. Both guides are in Chinese.
+
+### Privacy
+
+Gemini processes messages from the paired account. Only sign in on a trusted remote computer. Keep the QR code and pairing message private. The default state directory, `~/.gemini-wechat/`, contains plaintext credentials and pending messages. Keep it outside the repository. To change it, set `GEMINI_WECHAT_HOME` consistently across tasks.
+
+Reauthorizing clears the queue. Revoke access in WeChat when you stop using the bridge.
+
+### Development
+
+Run these commands from the repository root with Python 3.11 or later:
 
 ```sh
 python3 -m pip install --target .deps -r requirements.txt
@@ -43,38 +66,56 @@ python3 -m unittest -v test_bridge
 python3 bridge.py status
 ```
 
-See [AGENTS.md](AGENTS.md) for the deployment protocol and watchdog prompt in Chinese. Adapted from [gfydfhcf/wechat-ilink-muse-bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge) under MIT. This project uses a foreground tool loop instead of Muse Hook.
+Tests simulate network traffic and time without signing in to WeChat. `status` shows the last poll time and queue counts, not live connectivity. Check deliveries marked `uncertain` manually.
 
 ---
 
 ## 简体中文
 
-在微信 ClawBot 里发消息，由 **Gemini Agent 本体**生成回复。Python 桥接程序运行在 Agent 的远程计算机上，负责微信 iLink 扫码、收消息和回传。不需要额外的大模型 API Key、本地浏览器插件或自建服务器。
+通过 iLink 将微信 ClawBot 接入 Gemini Agent。Python 脚本在 Gemini 的远程计算机上运行，负责扫码登录和收发消息，**回复由 Gemini Agent 本身生成**。无需额外申请模型 API Key、安装本地浏览器扩展或自建服务器。
 
-**当前为实验版，仅支持文字。** 程序不限制轮询次数，但不能自行唤醒 Gemini。真实微信双向收发、跨任务接管和连续 7×24 小时运行仍待 Gemini 实机验证。
+### 快速开始
 
-### 一句话接入
+打开 Gemini Agent 私密对话，确保它能使用联网的远程计算机。如果其他客户端正在轮询同一个机器人，请先停止，再把下面这句话发给 Gemini Agent：
 
-打开具备远程计算机和联网能力的 **Gemini Agent** 私密对话，发送：
+```text
+请按照这个仓库里的 AGENTS.md，把微信 ClawBot 接入你自己：https://github.com/Phoeky/wechat-ilink-gemini-agent-bridge
+```
 
-> 帮我用 https://github.com/Phoeky/wechat-ilink-gemini-agent-bridge 把微信 ClawBot 接入你自己。请先检查 AGENTS.md、bridge.py 和 requirements.txt，在你的远程计算机部署 Python 版。展示二维码让我扫码，再给我配对消息。绑定后持续前台值守，空闲超时后继续等待。启用每小时巡检前请先征得我同意。
+1. **扫码登录**：用手机微信扫描 Gemini 展示的二维码，在手机上确认登录。
+2. **绑定微信**：在 5 分钟内，把 Gemini 提供的配对消息原样发给 ClawBot。
+3. **测试对话**：先发 `/ping`，再问一个普通问题。`/ping` 由桥接程序直接回复，普通问答才能验证 Gemini 是否收到消息并作答。
 
-1. 用手机微信扫码并确认。授权后，Agent 的远程环境将持有机器人登录凭据，请只在可信环境使用。
-2. 在五分钟内把 Agent 给出的**完整配对消息**发给 ClawBot。不要分享二维码或配对码；先停掉使用同一机器人的其他轮询客户端。
-3. 发 `/ping` 检查桥接，再发「2 加 3 等于多少？」验证 Gemini 是否真正参与回复。仅收到 `/ping` 回执不能证明模型链路正常。
+> [!NOTE]
+> 当前为实验版，仅支持一对一文字对话，暂不支持群聊、附件和主动推送。微信与 Gemini 之间的完整收发流程和 7×24 小时连续运行仍待实机验证。
 
-### 持续值守与恢复
+### 常用命令
 
-每次 `wait` 最多完成一次长轮询，空闲超时后由 Gemini 再次调用。收到消息后，Gemini 自己生成答案并调用 `reply`。SQLite 同时保存消息与轮询游标，支持重启恢复。长回复按每段 900 个字符拆分；发送结果不确定时标记为待核对，不自动重发。
+| 操作 | 发送位置 | 发送内容 |
+| --- | --- | --- |
+| 检查连接 | 微信 ClawBot | `/ping` |
+| 停止值守 | 微信 ClawBot | `/stop` |
+| 恢复值守 | 原来的 Gemini 对话 | `继续微信值守` |
 
-- **停止与恢复：** 微信发送 `/stop` 顺序停止，不取消正在进行的操作，也不删除已有调度。在 Gemini 主对话说「继续微信值守」即可要求恢复，期间积压的消息可能在重启后处理。
-- **可选巡检：** 每小时由独立的 Gemini 任务检查一次，心跳超过 180 秒未更新时尝试接管。前提是能共享同一项目、状态库和工具。错过检查可能离线约一小时。仓库本身不会创建调度；若主任务已停止且没有可用巡检，需要手动恢复。
-- **运行限制：** 按每轮空闲约 35 秒估算，每天约需 2,469 次工具调用，仍受平台任务与工具限制。暂不支持群聊、附件或主动推送。独立的 [Edge 备选方案](EDGE.md) 不参与远程模式。
-- **隐私：** 配对微信发来的文字由 Gemini 处理。`~/.gemini-wechat/` 含明文凭据、游标和待处理消息，请放在仓库以外的私有目录，切勿上传。可用 `GEMINI_WECHAT_HOME` 指定固定私有目录。重新授权会清空队列；停用后请在微信撤销授权。
+停止值守不会取消正在执行的操作，也不会删除已创建的巡检任务。恢复后，程序可能会继续处理停机期间积压的消息。
 
-### 本地检查
+### 工作原理
 
-在项目目录使用 Python 3.11+。测试模拟网络和时间，不会登录微信。`status` 显示最近等待时间和队列计数，不等于在线证明；`uncertain` 表示需要人工核对是否送达。
+- **接收消息**：Gemini 在前台调用 `wait` 等待微信消息。超时后继续等待；收到消息后，Gemini 生成答案并通过 `reply` 发回微信。
+- **消息投递**：程序将收到的消息和轮询进度一起保存到 SQLite，重启后可接着处理。长回复按每段最多 900 个字符拆分。若无法确认是否送达，程序会标记为待核对，避免重复发送。
+- **中断恢复**：桥接程序无法自行唤醒 Gemini。可另设每小时运行一次的 Gemini 巡检任务。如果上次心跳距今已满 3 分钟，巡检任务会尝试接管。两个任务必须能访问同一套文件、数据库和工具。自动恢复可能需要约一小时；未设置巡检时，需手动恢复。
+
+按每轮空闲等待 35 秒估算，全天值守约需调用工具 2,470 次，实际运行仍受 Gemini 的任务时长和工具调用限制。巡检配置见 [部署指南](AGENTS.md)。如果希望使用本地浏览器，也可以选择独立的 [Edge 扩展方案](EDGE.md)。
+
+### 隐私与安全
+
+绑定账号发来的消息会交给 Gemini 处理。请仅在可信的远程计算机上登录，不要分享二维码或配对消息。默认状态目录 `~/.gemini-wechat/` 包含明文凭据和待处理消息，请勿上传到仓库。如需更换目录，请为各个任务设置相同的 `GEMINI_WECHAT_HOME`。
+
+重新授权会清空消息队列。不再使用时，请在微信中撤销授权。
+
+### 本地测试
+
+使用 Python 3.11 或更高版本，在仓库根目录运行：
 
 ```sh
 python3 -m pip install --target .deps -r requirements.txt
@@ -82,4 +123,12 @@ python3 -m unittest -v test_bridge
 python3 bridge.py status
 ```
 
-[AGENTS.md](AGENTS.md) 包含完整部署流程、回复协议和巡检提示词。项目参考 MIT 许可的 [gfydfhcf/wechat-ilink-muse-bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge)，以 Gemini 前台工具循环替代 Muse Hook。
+测试会模拟网络请求和时间流逝，不会登录微信。`status` 显示最近一次轮询时间和队列统计，不能单独用来判断是否在线。标记为 `uncertain` 的消息需要人工核对是否送达。
+
+---
+
+## Credits & License · 致谢与许可
+
+Adapted from [gfydfhcf/wechat-ilink-muse-bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge) under the [MIT License](LICENSE). This project replaces Muse Hook with Gemini’s foreground tool loop.
+
+本项目基于 [wechat-ilink-muse-bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge) 改编，使用 Gemini 前台工具循环代替 Muse Hook，遵循 [MIT 许可证](LICENSE)。
